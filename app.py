@@ -319,6 +319,7 @@ if uploaded_file is not None:
                     thinking_config=types.ThinkingConfig(thinking_budget=0)
                 )
             )
+            """
             
             st.markdown("---")
             st.subheader("📝 校正結果")
