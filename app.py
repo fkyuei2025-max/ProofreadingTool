@@ -57,43 +57,26 @@ st.markdown(
         background-color: #F4F6F8;
         border-left: 5px solid #E53935;
         padding: 6px 12px;
-        margin-top: 24px;
+        margin-top: 20px;
         margin-bottom: 10px;
         border-radius: 0 4px 4px 0;
     }
-    /* 抜粋テキスト全体（広範囲・小さめ文字） */
-    .quote-box {
-        font-size: 0.85em;
-        line-height: 1.7;
-        color: #555555;
-        background-color: #FAFAFA;
-        border: 1px solid #E0E0E0;
-        padding: 10px 14px;
-        border-radius: 6px;
-        margin: 6px 0 12px 0;
-    }
-    /* 誤り箇所（大きめ文字で強調） */
     del.diff-del {
-        font-size: 1.25em;
-        color: #D32F2F;
+        color: #E53935;
         background-color: #FFEBEE;
         text-decoration: line-through;
         font-weight: bold;
-        padding: 2px 6px;
-        margin: 0 2px;
-        border-radius: 4px;
+        padding: 1px 4px;
+        border-radius: 3px;
     }
-    /* 修正箇所（大きめ文字で強調） */
     u.diff-add {
-        font-size: 1.25em;
-        color: #B71C1C;
+        color: #D32F2F;
         background-color: #FFF8E1;
         text-decoration: underline;
         text-decoration-thickness: 2px;
         font-weight: bold;
-        padding: 2px 6px;
-        margin: 0 2px;
-        border-radius: 4px;
+        padding: 1px 4px;
+        border-radius: 3px;
     }
     </style>
     """,
@@ -140,18 +123,15 @@ if uploaded_file is not None:
                 3. 表記ゆれ（カタカナ語の長音有無、漢字とひらがなの混在、半角・全角の混在、固有名詞の不統一）
 
                 【出力フォーマット・強調ルール】
-                修正が必要な箇所のみ、以下のHTMLタグを含めた形式で出力してください。
-                - 位置の記載は、必ず「〇〇ページ 〇〇行目あたり」のように**「あたり」**を付けて記載してください。
-                - 元の文と修正案の抜粋は、文脈が把握しやすいように**該当箇所の前後1〜2文（80〜150文字程度）を含めて広めに抜粋**してください。
-                - 元の文の間違っている文字は必ず <del class="diff-del">該当文字</del> で囲み、修正案の直した文字は必ず <u class="diff-add">修正文字</u> で囲んでください。
+                修正が必要な箇所のみ、以下の形式で出力してください。
+                その際、元の文の間違っている文字は必ず <del class="diff-del">該当文字</del> で囲み、
+                修正案の直した文字は必ず <u class="diff-add">修正文字</u> で囲んでください。
 
-                <div class="issue-header">📍 指摘箇所：〇〇ページ 〇〇行目あたり</div>
-                - **種別**：（誤字 / 脱字 / 送り仮名 / 表記ゆれ のいずれか）
-                - **元の文（前後を含む抜粋）**：
-                <div class="quote-box">ここに前後1〜2文を含めた元の文章を広めに記載し、誤り部分だけ <del class="diff-del">誤字</del> で囲む</div>
-                - **修正案**：
-                <div class="quote-box">ここに前後1〜2文を含めた修正後の文章を広めに記載し、直した部分だけ <u class="diff-add">正字</u> で囲む</div>
-                - **理由**：（どの文字が誤っているか、または何ページ目の表記と統一すべきか）
+                <div class="issue-header">📍 指摘箇所 [ページ数]</div>
+                - 種別：（誤字 / 脱字 / 送り仮名 / 表記ゆれ のいずれか）
+                - 元の文：「ここに元の文を記載し、誤り部分だけ <del class="diff-del">誤字</del> で囲む」
+                - 修正案：「ここに修正文を記載し、直した部分だけ <u class="diff-add">正字</u> で囲む」
+                - 理由：（どの文字が誤っているか、または何ページ目の表記と統一すべきか）
                 """
                 
                 response_stream = client.models.generate_content_stream(
