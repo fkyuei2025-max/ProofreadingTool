@@ -47,6 +47,11 @@ COMMON_CSS = """
         font-weight: bold;
         border-bottom: 2px solid #E53935;
         padding-bottom: 6px;
+        margin-bottom: 8px;
+    }
+    .report-note {
+        font-size: 8.5pt;
+        color: #616161;
         margin-bottom: 16px;
     }
     /* 【異常あり】指摘箇所のカード枠 */
@@ -195,6 +200,7 @@ def create_result_pdf(result_html: str, original_filename: str) -> bytes:
     </head>
     <body>
         <div class="report-title">【AI校正レポート】 {safe_filename}</div>
+        <div class="report-note">※ 結果の行数・ページ数は実際の位置とズレている場合があります。</div>
         {result_html}
     </body>
     </html>
@@ -229,6 +235,7 @@ st.markdown(
         <strong>【校正についての注意点】</strong>
         <ul style="margin-top: 6px; margin-bottom: 0; padding-left: 20px;">
             <li>あくまで誤字・脱字等の簡単な確認ができる程度です。結果が必ずしも正しいとは限りません。</li>
+            <li>結果について、行数・ページ数はズレている場合があります。</li>
             <li>ページ数や文字数が多いとAIの注意力が分散され詳細な結果が出力されにくくなります。</li>
             <li>名前の表記ゆれを確認したい場合は、必要なページだけアップしたほうが詳細な結果が出ます。</li>
         </ul>
@@ -288,6 +295,7 @@ if uploaded_file is not None:
             - 文章の言い回しや表現の推敲、リライト提案は不要です。
             - PDFの仕様上、二重かぎ括弧『』や一重かぎ括弧「」が読み取り時に崩れることがあるため、括弧単体の文字化けやペアのズレは指摘から除外してください。
             - 指摘すべき箇所が全くない場合は「誤字脱字・表記ゆれは見つかりませんでした」とだけ回答してください。
+            - **抜粋範囲のルール**：「元の文」「修正案」「対象文」を抜粋する際は、誤りのある単語や短いフレーズだけを切り取らず、**該当箇所が含まれる一文全体（または前後の文脈が十分に把握できる前後20〜40文字程度以上の長めの範囲）**を記載してください。一文が極端に短い場合は前後の文も含め、紙面上で該当箇所をすぐ特定できるようにしてください。
 
             【ページ番号（ノンブル）と行数の認識ルール】
             - 各ページの下部（中央や左右の端）に印字されているページ番号を確認し、「ノンブル: 〇」として記載してください（印字がない場合は「ノンブル: なし」）。
@@ -307,8 +315,8 @@ if uploaded_file is not None:
             以下の赤いカード形式（issue-card）で出力してください。
             <div class="issue-card">
               <div class="issue-header">■ 指摘箇所 [ノンブル: 〇 / PDF: 〇ページ目 / 〇行目]</div>
-              <div class="box-before"><span class="label-before">元の文</span>ここに元の文を記載し、誤り部分だけ <del class="diff-del">誤字</del> で囲む</div>
-              <div class="box-after"><span class="label-after">修正案</span>ここに修正文を記載し、直した部分だけ <u class="diff-add">正字</u> で囲む</div>
+              <div class="box-before"><span class="label-before">元の文</span>ここに前後の文脈を含む十分な長さの元の文（原則一文全体）を記載し、誤り部分だけ <del class="diff-del">誤字</del> で囲む</div>
+              <div class="box-after"><span class="label-after">修正案</span>ここに上記と同じ範囲の修正文を記載し、直した部分だけ <u class="diff-add">正字</u> で囲む</div>
               <div class="issue-meta">
                 <strong>・種別：</strong>（誤字 / 脱字 / 送り仮名 / 表記ゆれ / 日付・曜日不整合 のいずれか）<br>
                 <strong>・理由：</strong>（どの文字が誤っているか、またはどのノンブル・ページの表記と統一すべきか）
@@ -319,7 +327,7 @@ if uploaded_file is not None:
             原則出力不要ですが、もし確認結果を出力する場合は、必ず以下の青グレーのカード形式（ok-card）を使い、修正が必要なカードと明確に区別してください。
             <div class="ok-card">
               <div class="ok-header">■ 確認済み（問題なし） [ノンブル: 〇 / PDF: 〇ページ目 / 〇行目]</div>
-              <div class="ok-body"><span class="label-ok">対象文</span>ここに確認した元の文をそのまま記載</div>
+              <div class="ok-body"><span class="label-ok">対象文</span>ここに確認した前後の文脈を含む十分な長さの元の文をそのまま記載</div>
               <div class="issue-meta">
                 <strong>・確認結果：</strong>（例：{current_year}年〇月〇日は〇曜日で一致しており問題ありません）
               </div>
@@ -336,6 +344,7 @@ if uploaded_file is not None:
             
             st.markdown("---")
             st.subheader("📝 校正結果")
+            st.caption("※ 行数・ページ数はズレている場合があります。")
             
             result_placeholder = st.empty()
             full_response = ""
