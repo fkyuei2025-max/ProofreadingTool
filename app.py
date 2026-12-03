@@ -5,6 +5,8 @@ from weasyprint import HTML
 import tempfile
 import os
 import re
+import html
+import time
 from datetime import datetime
 
 # ブラウザのタブ設定
@@ -177,6 +179,7 @@ COMMON_CSS = """
 
 # 画面デザインのそのままを維持してPDFを生成する関数
 def create_result_pdf(result_html: str, original_filename: str) -> bytes:
+    safe_filename = html.escape(original_filename)
     full_html = f"""
     <!DOCTYPE html>
     <html lang="ja">
@@ -191,7 +194,7 @@ def create_result_pdf(result_html: str, original_filename: str) -> bytes:
         </style>
     </head>
     <body>
-        <div class="report-title">【AI校正レポート】 {original_filename}</div>
+        <div class="report-title">【AI校正レポート】 {safe_filename}</div>
         {result_html}
     </body>
     </html>
@@ -202,7 +205,7 @@ def create_result_pdf(result_html: str, original_filename: str) -> bytes:
 st.markdown(
     """
     <h1 style="display: flex; align-items: center; gap: 12px;">
-        <svg width="42" height="42" viewBox="0 0 24 24" fill="none" xmlns="http://w3.org">
+        <svg width="42" height="42" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
             <path d="M6 2C4.89543 2 4 2.89543 4 4V20C4 21.1046 4.89543 22 6 22H18C19.1046 22 20 21.1046 20 20V8L14 2H6Z" fill="#E53935"/>
             <path d="M14 2V8H20" fill="#FFCDD2"/>
             <text x="12" y="17.5" fill="white" font-size="6.5" font-weight="bold" font-family="sans-serif" text-anchor="middle">PDF</text>
@@ -261,6 +264,14 @@ if uploaded_file is not None:
                 tmp_file_path = tmp_file.name
 
             pdf_file = client.files.upload(file=tmp_file_path)
+
+            # ファイルの処理完了まで待機
+            while getattr(pdf_file.state, "name", str(pdf_file.state)) == "PROCESSING":
+                time.sleep(1)
+                pdf_file = client.files.get(name=pdf_file.name)
+
+            if getattr(pdf_file.state, "name", str(pdf_file.state)) == "FAILED":
+                raise RuntimeError("PDFファイルのアップロード処理に失敗しました。")
             
             status.write("🚀 解析を開始しました。下にリアルタイムで結果が表示されます...")
             
@@ -311,15 +322,17 @@ if uploaded_file is not None:
               <div class="ok-body"><span class="label-ok">対象文</span>ここに確認した元の文をそのまま記載</div>
               <div class="issue-meta">
                 <strong>・確認結果：</strong>（例：{current_year}年〇月〇日は〇曜日で一致しており問題ありません）
+              </div>
+            </div>
+            """
 
             response_stream = client.models.generate_content_stream(
                 model='gemini-3.8-flash',
                 contents=[pdf_file, prompt],
                 config=types.GenerateContentConfig(
-                    thinking_config=types.ThinkingConfig(thinking_budget=0)
+                    thinking_config=types.ThinkingConfig(thinking_level="LOW")
                 )
             )
-            """
             
             st.markdown("---")
             st.subheader("📝 校正結果")
@@ -353,18 +366,23 @@ if uploaded_file is not None:
             converted_parts = [parts[0]]
             
             for part in parts[1:]:
-                is_ok_card = any(w in part for w in ["合致しています", "一致しています", "一致している", "問題ありません", "問題ない", "正しいため"])
-                has_diff = ('<del class="diff-del">' in part) or ('<u class="diff-add">' in part)
+                # 後ろに ok-card が続く場合に巻き込まないよう境界で分離
+                sub_parts = part.split('<div class="ok-card">', 1)
+                issue_body = sub_parts[0]
+                ok_tail = '<div class="ok-card">' + sub_parts[1] if len(sub_parts) > 1 else ''
+
+                is_ok_card = any(w in issue_body for w in ["合致しています", "一致しています", "一致している", "問題ありません", "問題ない", "正しいため"])
+                has_diff = ('<del class="diff-del">' in issue_body) or ('<u class="diff-add">' in issue_body)
                 
                 if is_ok_card or not has_diff:
-                    part = part.replace('class="issue-header"', 'class="ok-header"')
-                    part = part.replace('■ 指摘箇所', '■ 確認済み（問題なし）')
-                    part = part.replace('class="box-before"', 'class="ok-body"')
-                    part = part.replace('class="label-before">元の文', 'class="label-ok">確認文')
-                    part = re.sub(r'<div class="box-after">.*?</div>', '', part, flags=re.DOTALL)
-                    converted_parts.append('<div class="ok-card">' + part)
+                    issue_body = issue_body.replace('class="issue-header"', 'class="ok-header"')
+                    issue_body = issue_body.replace('■ 指摘箇所', '■ 確認済み（問題なし）')
+                    issue_body = issue_body.replace('class="box-before"', 'class="ok-body"')
+                    issue_body = issue_body.replace('class="label-before">元の文', 'class="label-ok">確認文')
+                    issue_body = re.sub(r'<div class="box-after">.*?</div>', '', issue_body, flags=re.DOTALL)
+                    converted_parts.append('<div class="ok-card">' + issue_body + ok_tail)
                 else:
-                    converted_parts.append('<div class="issue-card">' + part)
+                    converted_parts.append('<div class="issue-card">' + issue_body + ok_tail)
                     
             final_clean_response = "".join(converted_parts)
             # ------------------------------------------
@@ -400,4 +418,3 @@ if uploaded_file is not None:
                     pass
             if tmp_file_path and os.path.exists(tmp_file_path):
                 os.unlink(tmp_file_path)
-
